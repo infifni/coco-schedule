@@ -17,6 +17,7 @@ Complete corresponding source: https://github.com/infifni/coco-schedule
 | 2026-12-02 | Rebranding: Coco Schedule logo, wordmark and favicons; user-visible "Postiz" brand replaced with "Coco Schedule" in the UI, translations, notification emails, error messages and the MCP server name (`tools/rebrand/rebrand.py`). References to upstream Postiz products (CLI, agent skill, official connectors, HubSpot app, Postiz Cloud) are kept. |
 | 2026-12-02 | AGPL-3.0 section 13: "Source code" link on the login pages and in the app menu (`apps/frontend/src/components/ui/source.code.link.tsx`). |
 | 2026-12-02 | Login page: removed upstream usage figures and testimonials, which describe Postiz, not Coco Schedule. |
+| 2026-12-03 | Remaining upstream branding: post preview page wordmark replaced; sign-up page links to the Coco Schedule Terms of Service and Privacy Policy instead of postiz.com; brand URLs in `apps/frontend/src/components/ui/brand.config.ts`. |
 | 2026-12-02 | TikTok post settings follow TikTok's Content Sharing Guidelines: no preset privacy level, comments off by default, Music Usage Confirmation always shown before publishing, and "Your brand" or "Branded content" required when commercial content is disclosed. |
 
 The full list of changes is the git history of this repository compared with the upstream tag.

@@ -1,5 +1,6 @@
 'use client';
 
+import { TERMS_URL, PRIVACY_URL } from '@gitroom/frontend/components/ui/brand.config';
 import { FormProvider, SubmitHandler, useForm } from 'react-hook-form';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import Link from 'next/link';
@@ -231,7 +232,7 @@ export function RegisterAfter({
                 )}
                 &nbsp;
                 <a
-                  href={`https://postiz.com/terms`}
+                  href={TERMS_URL}
                   className="underline hover:font-bold"
                   rel="nofollow"
                 >
@@ -240,7 +241,7 @@ export function RegisterAfter({
                 &nbsp;
                 {t('and', 'and')}&nbsp;
                 <a
-                  href={`https://postiz.com/privacy`}
+                  href={PRIVACY_URL}
                   rel="nofollow"
                   className="underline hover:font-bold"
                 >

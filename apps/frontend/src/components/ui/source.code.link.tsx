@@ -4,9 +4,8 @@ import clsx from 'clsx';
 // AGPL-3.0 section 13: every user interacting with this modified version over
 // the network must be offered its Corresponding Source. Override the default
 // with NEXT_PUBLIC_SOURCE_CODE_URL at build time if the repository moves.
-export const SOURCE_CODE_URL =
-  process.env.NEXT_PUBLIC_SOURCE_CODE_URL ||
-  'https://github.com/infifni/coco-schedule';
+import { SOURCE_CODE_URL } from '@gitroom/frontend/components/ui/brand.config';
+export { SOURCE_CODE_URL };
 
 export const SourceCodeLink: FC<{ compact?: boolean; className?: string }> = ({
   compact,
