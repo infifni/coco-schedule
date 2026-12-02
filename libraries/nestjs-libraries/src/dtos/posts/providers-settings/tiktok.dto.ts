@@ -140,6 +140,21 @@ export class TikTokDto {
   video_made_with_ai: boolean;
 
   @IsBoolean()
+  @IsOptional()
+  @JSONSchema({
+    description:
+      'UI switch "Disclose video content". When true, brand_organic_toggle or brand_content_toggle must be true (TikTok Content Sharing Guidelines).',
+  })
+  disclose?: boolean;
+
+  @IsBoolean()
+  // TikTok: when the content is disclosed as commercial, at least one of
+  // "Your brand" / "Branded content" must be selected before publishing
+  @ValidateIf((p) => p.disclose === true && !p.brand_content_toggle)
+  @IsIn([true], {
+    message:
+      'When you disclose commercial content, select "Your brand", "Branded content" or both',
+  })
   @JSONSchema({
     description:
       'Applied only when content_posting_method=DIRECT_POST. Ignored by TikTok on UPLOAD.',
