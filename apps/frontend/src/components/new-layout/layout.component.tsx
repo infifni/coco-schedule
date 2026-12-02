@@ -2,6 +2,7 @@
 
 import React, { ReactNode, useCallback, useEffect, useState } from 'react';
 import { Logo } from '@gitroom/frontend/components/new-layout/logo';
+import { SourceCodeLink } from '@gitroom/frontend/components/ui/source.code.link';
 import { jakartaSans } from '@gitroom/frontend/fonts/plus-jakarta-sans/plus.jakarta.sans.font';
 const ModeComponent = dynamic(
   () => import('@gitroom/frontend/components/layout/mode.component'),
@@ -138,6 +139,10 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                             <Logo />
                           </div>
                           <TopMenu />
+                          <SourceCodeLink
+                            compact
+                            className="mt-auto text-textItemBlur hover:text-newTextColor"
+                          />
                         </div>
                       </div>
                     </div>
