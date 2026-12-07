@@ -104,7 +104,38 @@ export class MediaService {
   ) {}
 
   async deleteMedia(org: string, id: string) {
-    return this._mediaRepository.deleteMedia(org, id);
+    const media = await this._mediaRepository.deleteMedia(org, id);
+    if (!media) {
+      return null;
+    }
+
+    if (media.fileSize) {
+      await this._organizationService.addStorageUsed(org, -media.fileSize, null);
+    }
+
+    // a file being normalized belongs to the processing workflow until it ends
+    if (media.status !== 'processing') {
+      await this.removeFileIfUnused(org, media.path, media.id);
+      if (media.thumbnail) {
+        await this.removeFileIfUnused(org, media.thumbnail);
+      }
+    }
+    return { id: media.id };
+  }
+
+  // A deleted media's file stays on disk while something still uses it
+  private async removeFileIfUnused(
+    org: string,
+    path: string,
+    mediaId?: string
+  ) {
+    try {
+      if (!(await this._mediaRepository.isFileUsed(org, path, mediaId))) {
+        await this.storage.removeFile(path);
+      }
+    } catch (err) {
+      console.error(`Could not remove media file ${path}:`, err);
+    }
   }
 
   getMediaById(id: string) {
@@ -236,7 +267,10 @@ export class MediaService {
     await this.storageLimitReached(org, filePath);
   }
 
-  private async storageLimitReached(org: string, filePath?: string): Promise<never> {
+  private async storageLimitReached(
+    org: string,
+    filePath?: string
+  ): Promise<never> {
     if (filePath) {
       await this.storage.removeFile(filePath).catch(() => {});
     }
