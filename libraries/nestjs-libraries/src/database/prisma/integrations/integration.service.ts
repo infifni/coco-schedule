@@ -6,6 +6,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { IntegrationRepository } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.repository';
+import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
 import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import {
   AnalyticsData,
@@ -48,7 +49,8 @@ export class IntegrationService {
     @Inject(forwardRef(() => RefreshIntegrationService))
     private _refreshIntegrationService: RefreshIntegrationService,
     private _temporalService: TemporalService,
-    private _encryptionService: EncryptionService
+    private _encryptionService: EncryptionService,
+    private _organizationService: OrganizationService
   ) {}
 
   async changeActiveCron(orgId: string) {
@@ -129,7 +131,7 @@ export class IntegrationService {
           })
       : undefined;
 
-    return this._integrationRepository.createOrUpdateIntegration(
+    const integration = await this._integrationRepository.createOrUpdateIntegration(
       additionalSettings,
       oneTimeToken,
       org,
@@ -147,6 +149,37 @@ export class IntegrationService {
       timezone,
       customInstanceDetails
     );
+
+    await this.shareStorageWithFirstOrganization(org, provider, internalId);
+    return integration;
+  }
+
+  // Free plan: a social account another organization connected first means a
+  // second sign-up of the same person, so this organization's media count
+  // against the first organization's storage instead of a fresh allowance
+  private async shareStorageWithFirstOrganization(
+    org: string,
+    provider: string,
+    internalId: string
+  ) {
+    try {
+      const first = await this._integrationRepository.firstOrganizationWithAccount(
+        provider,
+        internalId
+      );
+      if (!first || first === org) {
+        return;
+      }
+      const owner =
+        (await this._organizationService.getStorage(first))?.storageOwnerId ||
+        first;
+      if (owner !== org) {
+        await this._organizationService.setStorageOwner(org, owner);
+      }
+    } catch (err) {
+      // never blocks connecting the channel
+      console.error(`Could not share storage of organization ${org}:`, err);
+    }
   }
 
   updateIntegrationGroup(org: string, id: string, group: string) {

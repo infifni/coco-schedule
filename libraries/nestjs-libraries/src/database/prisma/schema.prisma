@@ -24,8 +24,12 @@ model Organization {
   // Media storage allowance in MB: null = default (STORAGE_LIMIT_MB, 512),
   // -1 = unlimited
   storageLimitMb      Int?
-  // Bytes of media stored, kept up to date on upload
+  // Bytes of media stored, kept up to date on upload and delete
   storageUsed         BigInt               @default(0)
+  // Set when this organization connected a social account another
+  // organization connected first: its media count against that (first
+  // user's) organization's storageUsed and storageLimitMb instead
+  storageOwnerId      String?
   autoPost            AutoPost[]
   Comments            Comments[]
   credits             Credits[]

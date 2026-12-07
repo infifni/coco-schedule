@@ -55,6 +55,10 @@ export class OrganizationService {
     return this._organizationRepository.getStorage(id);
   }
 
+  setStorageOwner(id: string, owner: string) {
+    return this._organizationRepository.setStorageOwner(id, owner);
+  }
+
   addStorageUsed(id: string, bytes: number, maxBytes: number | null) {
     return this._organizationRepository.addStorageUsed(id, bytes, maxBytes);
   }

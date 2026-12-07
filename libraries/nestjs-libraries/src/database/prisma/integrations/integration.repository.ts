@@ -282,6 +282,29 @@ export class IntegrationRepository {
     });
   }
 
+  // Organization that connected this social account first. Deleted channels
+  // count, including the ones renamed to deleted_<internalId>_<makeId(10)>
+  // by updateIntegration / migrateIntegration
+  async firstOrganizationWithAccount(provider: string, internalId: string) {
+    return (
+      await this._integration.model.integration.findFirst({
+        where: {
+          providerIdentifier: provider,
+          OR: [
+            { internalId },
+            { internalId: { startsWith: `deleted_${internalId}_` } },
+          ],
+        },
+        orderBy: {
+          createdAt: 'asc',
+        },
+        select: {
+          organizationId: true,
+        },
+      })
+    )?.organizationId;
+  }
+
   async getIntegrationByInternalId(org: string, internalId: string) {
     return this.decryptTokens(
       await this._integration.model.integration.findFirst({

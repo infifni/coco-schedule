@@ -294,8 +294,55 @@ export class OrganizationRepository {
       select: {
         storageLimitMb: true,
         storageUsed: true,
+        storageOwnerId: true,
       },
     });
+  }
+
+  // Makes `owner` count the storage of `id`: moves what `id` used so far onto
+  // the owner, and the organizations that counted against `id` follow it.
+  // An organization that already counts against another one keeps it
+  async setStorageOwner(id: string, owner: string) {
+    const { count } = await this._organization.model.organization.updateMany({
+      where: {
+        id,
+        storageOwnerId: null,
+      },
+      data: {
+        storageOwnerId: owner,
+      },
+    });
+    if (!count) {
+      return false;
+    }
+
+    await this._organization.model.organization.updateMany({
+      where: {
+        storageOwnerId: id,
+      },
+      data: {
+        storageOwnerId: owner,
+      },
+    });
+
+    const { storageUsed } =
+      (await this._organization.model.organization.findUnique({
+        where: { id },
+        select: { storageUsed: true },
+      })) || {};
+    if (storageUsed) {
+      await this._organization.model.organization.update({
+        where: { id },
+        data: { storageUsed: { decrement: storageUsed } },
+        select: { id: true },
+      });
+      await this._organization.model.organization.update({
+        where: { id: owner },
+        data: { storageUsed: { increment: storageUsed } },
+        select: { id: true },
+      });
+    }
+    return true;
   }
 
   // Adds the bytes in one statement, only while the total stays within

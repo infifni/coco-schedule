@@ -84,7 +84,7 @@ const USABLE_AS_IS = new Set([
 
 // Free plan: media storage per organization. STORAGE_LIMIT_MB overrides the
 // default, Organization.storageLimitMb overrides it for one organization
-const STORAGE_LIMIT_MB = () => {
+const defaultStorageLimitMb = () => {
   const value = Number(process.env.STORAGE_LIMIT_MB);
   return process.env.STORAGE_LIMIT_MB && !isNaN(value) ? value : 512;
 };
@@ -110,7 +110,12 @@ export class MediaService {
     }
 
     if (media.fileSize) {
-      await this._organizationService.addStorageUsed(org, -media.fileSize, null);
+      const { owner } = await this.storageLimit(org);
+      await this._organizationService.addStorageUsed(
+        owner,
+        -media.fileSize,
+        null
+      );
     }
 
     // a file being normalized belongs to the processing workflow until it ends
@@ -217,8 +222,14 @@ export class MediaService {
     checkQuota = true
   ) {
     const size = await this.storedSize(filePath);
-    const limit = checkQuota ? (await this.storageLimit(org)).limit : null;
-    if (!(await this._organizationService.addStorageUsed(org, size, limit))) {
+    const { owner, limit } = await this.storageLimit(org);
+    if (
+      !(await this._organizationService.addStorageUsed(
+        owner,
+        size,
+        checkQuota ? limit : null
+      ))
+    ) {
       await this.storageLimitReached(org, filePath);
     }
     try {
@@ -231,7 +242,7 @@ export class MediaService {
       );
     } catch (err) {
       // nothing was saved, give the bytes back
-      await this._organizationService.addStorageUsed(org, -size, null);
+      await this._organizationService.addStorageUsed(owner, -size, null);
       throw err;
     }
   }
@@ -244,11 +255,19 @@ export class MediaService {
     }
   }
 
-  // Bytes used and allowed (null = unlimited)
+  // Organization whose storage the media of `org` count against (the first
+  // user's one for a duplicate account), with its bytes used and allowed
+  // (null = unlimited)
   private async storageLimit(org: string) {
-    const storage = await this._organizationService.getStorage(org);
-    const limitMb = storage?.storageLimitMb ?? STORAGE_LIMIT_MB();
+    let owner = org;
+    let storage = await this._organizationService.getStorage(org);
+    if (storage?.storageOwnerId) {
+      owner = storage.storageOwnerId;
+      storage = await this._organizationService.getStorage(owner);
+    }
+    const limitMb = storage?.storageLimitMb ?? defaultStorageLimitMb();
     return {
+      owner,
       used: Number(storage?.storageUsed || 0),
       limit: limitMb < 0 ? null : limitMb * 1024 * 1024,
     };
@@ -572,6 +591,14 @@ export class MediaService {
       path: media.path.slice(0, media.path.lastIndexOf('/') + 1) + outputName,
       fileSize: result.output?.bytes,
     });
+
+    // the converted file replaces the uploaded one, so the storage counts the
+    // difference (a deleted media already gave its size back)
+    const sizeChange = (result.output?.bytes || 0) - media.fileSize;
+    if (result.output?.bytes && sizeChange && !media.deletedAt) {
+      const { owner } = await this.storageLimit(org);
+      await this._organizationService.addStorageUsed(owner, sizeChange, null);
+    }
 
     // a same-key output already replaced the original; a stray object after a
     // container change is harmless, so a failed delete never fails the media
