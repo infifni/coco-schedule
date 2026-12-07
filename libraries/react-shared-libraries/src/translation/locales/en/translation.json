@@ -851,6 +851,7 @@
   "channels_enabled_again": "Your channels are enabled",
   "channels_enabled_again_description": "All of your connected channels were enabled again and are ready to publish.",
   "some_files_failed_to_upload": "Some files failed to upload, please try again",
+  "storage_limit_reached": "Storage limit reached. Delete media you no longer need and try again.",
   "rename_channel": "Rename channel",
   "channel_name": "Name",
   "channel_renamed": "Channel Renamed",

@@ -56,6 +56,10 @@ export class GenerateImageTool implements AgentToolInterface {
             };
           }
 
+          // checked before generating, so a credit is never spent on an
+          // image that cannot be saved
+          await this._mediaService.assertStorageQuota(org.id);
+
           const image = await this._mediaService.generateImage(
             inputData.prompt,
             org
@@ -68,7 +72,9 @@ export class GenerateImageTool implements AgentToolInterface {
           return await this._mediaService.saveFile(
             org.id,
             file.split('/').pop(),
-            file
+            file,
+            undefined,
+            false
           );
         } catch (err) {
           return {

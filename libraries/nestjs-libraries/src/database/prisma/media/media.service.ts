@@ -8,6 +8,7 @@ import { SaveMediaInformationDto } from '@gitroom/nestjs-libraries/dtos/media/sa
 import { VideoManager } from '@gitroom/nestjs-libraries/videos/video.manager';
 import { VideoDto } from '@gitroom/nestjs-libraries/dtos/videos/video.dto';
 import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
+import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
 import {
   AuthorizationActions,
   Sections,
@@ -81,6 +82,13 @@ const USABLE_AS_IS = new Set([
   '.gif',
 ]);
 
+// Free plan: media storage per organization. STORAGE_LIMIT_MB overrides the
+// default, Organization.storageLimitMb overrides it for one organization
+const STORAGE_LIMIT_MB = () => {
+  const value = Number(process.env.STORAGE_LIMIT_MB);
+  return process.env.STORAGE_LIMIT_MB && !isNaN(value) ? value : 512;
+};
+
 @Injectable()
 export class MediaService {
   private storage = UploadFactory.createStorage();
@@ -91,7 +99,8 @@ export class MediaService {
     private _openAi: OpenaiService,
     private _subscriptionService: SubscriptionService,
     private _videoManager: VideoManager,
-    private _temporalService: TemporalService
+    private _temporalService: TemporalService,
+    private _organizationService: OrganizationService
   ) {}
 
   async deleteMedia(org: string, id: string) {
@@ -165,17 +174,83 @@ export class MediaService {
       : this.saveFile(org, uploaded.originalname, uploaded.path);
   }
 
-  saveFile(
+  // Counts the file against the organization's storage and refuses it
+  // (removing it from storage) when there is no room. checkQuota is off only
+  // for work already allowed by assertStorageQuota before it started
+  // (clipping renders, AI images): the file is counted but never refused
+  async saveFile(
     org: string,
     fileName: string,
     filePath: string,
-    originalName?: string
+    originalName?: string,
+    checkQuota = true
   ) {
-    return this._mediaRepository.saveFile(
-      org,
-      fileName,
-      filePath,
-      originalName
+    const size = await this.storedSize(filePath);
+    const limit = checkQuota ? (await this.storageLimit(org)).limit : null;
+    if (!(await this._organizationService.addStorageUsed(org, size, limit))) {
+      await this.storageLimitReached(org, filePath);
+    }
+    try {
+      return await this._mediaRepository.saveFile(
+        org,
+        fileName,
+        filePath,
+        originalName,
+        size
+      );
+    } catch (err) {
+      // nothing was saved, give the bytes back
+      await this._organizationService.addStorageUsed(org, -size, null);
+      throw err;
+    }
+  }
+
+  private async storedSize(filePath: string) {
+    try {
+      return (await this.storage.fileSize?.(filePath)) || 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  // Bytes used and allowed (null = unlimited)
+  private async storageLimit(org: string) {
+    const storage = await this._organizationService.getStorage(org);
+    const limitMb = storage?.storageLimitMb ?? STORAGE_LIMIT_MB();
+    return {
+      used: Number(storage?.storageUsed || 0),
+      limit: limitMb < 0 ? null : limitMb * 1024 * 1024,
+    };
+  }
+
+  // Refuses (and removes) a file of `size` bytes, or any work producing new
+  // media when called without one, once the organization has no room left
+  async assertStorageQuota(org: string, size?: number, filePath?: string) {
+    if (size === undefined) {
+      size = filePath ? await this.storedSize(filePath) : 0;
+    }
+    const { used, limit } = await this.storageLimit(org);
+    if (limit === null || used + size <= limit) {
+      return;
+    }
+    await this.storageLimitReached(org, filePath);
+  }
+
+  private async storageLimitReached(org: string, filePath?: string): Promise<never> {
+    if (filePath) {
+      await this.storage.removeFile(filePath).catch(() => {});
+    }
+    const { used, limit } = await this.storageLimit(org);
+    const mb = (bytes: number) => Math.round(bytes / 1024 / 1024);
+    throw new HttpException(
+      {
+        statusCode: 413,
+        code: 'storage_limit_reached',
+        message: `Storage limit reached: ${mb(used)} MB of ${mb(
+          limit || 0
+        )} MB used. Delete media you no longer need and try again.`,
+      },
+      413
     );
   }
 

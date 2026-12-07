@@ -286,6 +286,36 @@ export class OrganizationRepository {
     });
   }
 
+  getStorage(id: string) {
+    return this._organization.model.organization.findUnique({
+      where: {
+        id,
+      },
+      select: {
+        storageLimitMb: true,
+        storageUsed: true,
+      },
+    });
+  }
+
+  // Adds the bytes in one statement, only while the total stays within
+  // maxBytes (null = no limit), so parallel uploads cannot both slip past it.
+  // Returns false when the organization has no room left
+  async addStorageUsed(id: string, bytes: number, maxBytes: number | null) {
+    const { count } = await this._organization.model.organization.updateMany({
+      where: {
+        id,
+        ...(maxBytes === null
+          ? {}
+          : { storageUsed: { lte: BigInt(maxBytes - bytes) } }),
+      },
+      data: {
+        storageUsed: { increment: BigInt(bytes) },
+      },
+    });
+    return count > 0;
+  }
+
   getOrgByIdWithSubscription(id: string) {
     return this._organization.model.organization.findUnique({
       where: {

@@ -51,6 +51,14 @@ export class OrganizationService {
     return this._organizationRepository.getOrgById(id);
   }
 
+  getStorage(id: string) {
+    return this._organizationRepository.getStorage(id);
+  }
+
+  addStorageUsed(id: string, bytes: number, maxBytes: number | null) {
+    return this._organizationRepository.addStorageUsed(id, bytes, maxBytes);
+  }
+
   getOrgByIdWithSubscription(id: string) {
     return this._organizationRepository.getOrgByIdWithSubscription(id);
   }

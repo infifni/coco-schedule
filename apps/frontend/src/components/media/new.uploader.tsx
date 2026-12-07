@@ -60,6 +60,7 @@ export function useUppyUploader(props: {
   return useMemo(() => {
     // Track file order to maintain original sequence after upload
     let fileOrderIndex = 0;
+    let storageLimitReached = false;
 
     const uppy2 = new Uppy({
       autoProceed: true,
@@ -231,6 +232,15 @@ export function useUppyUploader(props: {
       props.onEnd();
       fileOrderIndex = 0;
     });
+    uppy2.on('upload-error', (file, error, response: any) => {
+      try {
+        storageLimitReached ||=
+          JSON.parse(response?.responseText || '{}').code ===
+          'storage_limit_reached';
+      } catch {
+        // not a JSON response
+      }
+    });
     uppy2.on('upload-start', () => {
       props.onStart();
     });
@@ -242,12 +252,18 @@ export function useUppyUploader(props: {
 
       if (result.failed?.length) {
         toast.show(
-          t(
-            'some_files_failed_to_upload',
-            'Some files failed to upload, please try again'
-          ),
+          storageLimitReached
+            ? t(
+                'storage_limit_reached',
+                'Storage limit reached. Delete media you no longer need and try again.'
+              )
+            : t(
+                'some_files_failed_to_upload',
+                'Some files failed to upload, please try again'
+              ),
           'warning'
         );
+        storageLimitReached = false;
       }
 
       props.onEnd();

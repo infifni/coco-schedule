@@ -319,6 +319,9 @@ export class AgentGraphService {
       return {};
     }
 
+    // checked before generating: uploadPictures saves without a quota check
+    await this._mediaService.assertStorageQuota(state.orgId);
+
     try {
       const newContent = await Promise.all(
         (state.content || []).map(async (p) => {
@@ -347,7 +350,9 @@ export class AgentGraphService {
           const uploadWithId = await this._mediaService.saveFile(
             state.orgId,
             name,
-            upload
+            upload,
+            undefined,
+            false
           );
 
           return {

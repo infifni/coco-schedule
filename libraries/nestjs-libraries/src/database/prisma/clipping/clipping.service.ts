@@ -204,6 +204,10 @@ export class ClippingService {
       });
     }
 
+    // the rendered clips are saved without a quota check, the render would be
+    // lost otherwise
+    await this._mediaService.assertStorageQuota(org.id);
+
     const integrations = body.integrations || [];
     for (const integration of integrations) {
       if (
@@ -857,7 +861,8 @@ export class ClippingService {
           org,
           keys.output,
           path,
-          `${clip.title}.mp4`
+          `${clip.title}.mp4`,
+          false
         )
       ).id;
     if (!clip.mediaId) {

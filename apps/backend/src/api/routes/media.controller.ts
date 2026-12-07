@@ -74,6 +74,10 @@ export class MediaController {
     @Req() req: Request,
     @Body('prompt') prompt: string
   ) {
+    // checked before generating, so a credit is never spent on an image that
+    // cannot be saved
+    await this._mediaService.assertStorageQuota(org.id);
+
     const image = await this.generateImage(org, req, prompt, true);
     if (!image) {
       return false;
@@ -81,7 +85,13 @@ export class MediaController {
 
     const file = await this.storage.uploadSimple(image.output);
 
-    return this._mediaService.saveFile(org.id, file.split('/').pop(), file);
+    return this._mediaService.saveFile(
+      org.id,
+      file.split('/').pop(),
+      file,
+      undefined,
+      false
+    );
   }
 
   @Post('/upload-server')
@@ -152,6 +162,12 @@ export class MediaController {
     }
 
     if (preventSave === 'true') {
+      // not kept in the media library, but it still takes disk space
+      await this._mediaService.assertStorageQuota(
+        org.id,
+        undefined,
+        file.path
+      );
       return { path: file.path };
     }
 
