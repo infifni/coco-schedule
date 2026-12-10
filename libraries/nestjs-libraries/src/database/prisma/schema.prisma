@@ -30,6 +30,9 @@ model Organization {
   // organization connected first: its media count against that (first
   // user's) organization's storageUsed and storageLimitMb instead
   storageOwnerId      String?
+  // Visitor IP at sign-up as the reverse proxy saw it (X-Real-IP): sign-ups
+  // from the same IP within 24 hours share the first one's storage
+  signupIp            String?
   autoPost            AutoPost[]
   Comments            Comments[]
   credits             Credits[]
@@ -56,6 +59,7 @@ model Organization {
   oauthAuthorizations OAuthAuthorization[]
 
   @@index([apiKey])
+  @@index([signupIp])
   @@index([streakSince])
   @@index([paymentId])
   @@index([deletedAt])

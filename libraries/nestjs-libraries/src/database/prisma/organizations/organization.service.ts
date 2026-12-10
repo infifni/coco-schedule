@@ -20,14 +20,42 @@ export class OrganizationService {
   async createOrgAndUser(
     body: Omit<CreateOrgUserDto, 'providerToken'> & { providerId?: string },
     ip: string,
-    userAgent: string
+    userAgent: string,
+    signupIp?: string
   ) {
-    return this._organizationRepository.createOrgAndUser(
+    const created = await this._organizationRepository.createOrgAndUser(
       body,
       this._notificationsService.hasEmailProvider(),
       ip,
-      userAgent
+      userAgent,
+      signupIp
     );
+    if (signupIp) {
+      await this.shareStorageWithRecentSignup(created.id, signupIp);
+    }
+    return created;
+  }
+
+  // Free plan: several sign-ups from the same IP within 24 hours are most
+  // likely one person, so the later organizations count against the first
+  // one's storage instead of getting a fresh allowance each
+  private async shareStorageWithRecentSignup(org: string, signupIp: string) {
+    try {
+      const first = await this._organizationRepository.firstRecentSignupFromIp(
+        org,
+        signupIp
+      );
+      if (!first) {
+        return;
+      }
+      const owner =
+        (await this._organizationRepository.getStorage(first))
+          ?.storageOwnerId || first;
+      await this._organizationRepository.setStorageOwner(org, owner);
+    } catch (err) {
+      // never blocks the sign-up
+      console.error(`Could not share storage of organization ${org}:`, err);
+    }
   }
 
   async getCount() {

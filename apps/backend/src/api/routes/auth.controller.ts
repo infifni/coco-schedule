@@ -24,11 +24,20 @@ import { getCookieUrlFromDomain } from '@gitroom/helpers/subdomain/subdomain.man
 import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
 import { RealIP } from 'nestjs-real-ip';
 import { UserAgent } from '@gitroom/nestjs-libraries/user/user.agent';
+import { clientIp } from '@gitroom/nestjs-libraries/user/client.ip';
 import { Provider } from '@prisma/client';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 import * as Sentry from '@sentry/nestjs';
 import { FarcasterProvider } from '@gitroom/nestjs-libraries/integrations/social/farcaster.provider';
 import { AttributionService } from '@gitroom/nestjs-libraries/services/attribution/attribution.service';
+
+// The address used to spot duplicate sign-ups. A loopback address means the
+// request did not come through the proxy (or the proxy did not forward the
+// client address), and grouping on it would join every new sign-up together
+const signupIp = (req: Request) => {
+  const ip = clientIp(req);
+  return ip && !/^(127\.|::1$|::ffff:127\.)/.test(ip) ? ip : undefined;
+};
 
 @ApiTags('Auth')
 @Controller('/auth')
@@ -72,7 +81,8 @@ export class AuthController {
         body,
         ip,
         userAgent,
-        getOrgFromCookie
+        getOrgFromCookie,
+        signupIp(req)
       );
 
       const activationRequired =
@@ -146,7 +156,8 @@ export class AuthController {
         body,
         ip,
         userAgent,
-        getOrgFromCookie
+        getOrgFromCookie,
+        signupIp(req)
       );
 
       response.cookie('auth', jwt, {

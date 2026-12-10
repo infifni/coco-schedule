@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import { PrismaRepository } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
 import { Role, ShortLinkPreference, SubscriptionTier } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
@@ -299,6 +300,26 @@ export class OrganizationRepository {
     });
   }
 
+  // The first organization signed up from this IP in the 24 hours before
+  // `id` was
+  async firstRecentSignupFromIp(id: string, signupIp: string) {
+    return (
+      await this._organization.model.organization.findFirst({
+        where: {
+          signupIp,
+          id: { not: id },
+          createdAt: { gte: dayjs().subtract(24, 'hour').toDate() },
+        },
+        orderBy: {
+          createdAt: 'asc',
+        },
+        select: {
+          id: true,
+        },
+      })
+    )?.id;
+  }
+
   // Makes `owner` count the storage of `id`: moves what `id` used so far onto
   // the owner, and the organizations that counted against `id` follow it.
   // An organization that already counts against another one keeps it
@@ -551,11 +572,13 @@ export class OrganizationRepository {
     body: Omit<CreateOrgUserDto, 'providerToken'> & { providerId?: string },
     hasEmail: boolean,
     ip: string,
-    userAgent: string
+    userAgent: string,
+    signupIp?: string
   ) {
     return this._organization.model.organization.create({
       data: {
         name: body.company,
+        signupIp: signupIp || null,
         apiKey: AuthService.fixedEncryption(makeSecureId(20)),
         allowTrial: true,
         isTrailing: true,
