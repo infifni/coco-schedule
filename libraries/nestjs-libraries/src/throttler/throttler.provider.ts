@@ -1,6 +1,7 @@
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { ExecutionContext, Injectable } from '@nestjs/common';
 import { Request } from 'express';
+import { clientIp } from '@gitroom/nestjs-libraries/user/client.ip';
 
 const isPublicComment = (method: string, url: string) =>
   method === 'POST' && /^\/public\/posts\/[^/]+\/comments/.test(url);
@@ -25,10 +26,7 @@ export class ThrottlerBehindProxyGuard extends ThrottlerGuard {
     req: Record<string, any>
   ): Promise<string> {
     if (!req.org) {
-      const forwarded = String(req.headers?.['x-forwarded-for'] || '')
-        .split(',')[0]
-        .trim();
-      return 'ip_' + (forwarded || req.ip || 'unknown');
+      return 'ip_' + (clientIp(req) || 'unknown');
     }
 
     return (
@@ -38,13 +36,12 @@ export class ThrottlerBehindProxyGuard extends ThrottlerGuard {
 }
 
 // route-level guard for public endpoints, keyed by the client address the
-// proxy forwards rather than the org the global guard expects
+// proxy saw rather than the org the global guard expects
 @Injectable()
 export class ThrottlerRealIpGuard extends ThrottlerGuard {
   protected override async getTracker(
     req: Record<string, any>
   ): Promise<string> {
-    const forwarded = String(req.headers?.['x-forwarded-for'] || '');
-    return forwarded.split(',')[0].trim() || req.ip;
+    return clientIp(req) || 'unknown';
   }
 }
