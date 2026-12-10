@@ -96,6 +96,52 @@ export class MediaRepository {
     });
   }
 
+  // Backfill: media saved before their size was recorded, a page at a time
+  mediaWithoutSize(cursor: string | undefined, take: number) {
+    return this._media.model.media.findMany({
+      where: {
+        fileSize: 0,
+        deletedAt: null,
+        ...(cursor ? { id: { gt: cursor } } : {}),
+      },
+      orderBy: {
+        id: 'asc',
+      },
+      take,
+      select: {
+        id: true,
+        path: true,
+      },
+    });
+  }
+
+  setFileSize(id: string, fileSize: number) {
+    return this._media.model.media.update({
+      where: {
+        id,
+      },
+      data: {
+        fileSize,
+      },
+      select: {
+        id: true,
+      },
+    });
+  }
+
+  // Bytes of the media each organization keeps in its library
+  storageUsedByOrganization() {
+    return this._media.model.media.groupBy({
+      by: ['organizationId'],
+      where: {
+        deletedAt: null,
+      },
+      _sum: {
+        fileSize: true,
+      },
+    });
+  }
+
   // Returns what the delete has to free, or null when the media does not
   // exist or was already deleted. Only the request whose update marks it
   // deleted gets it back, so two deletes at once never subtract it twice

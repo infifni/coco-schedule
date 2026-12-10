@@ -305,6 +305,23 @@ export class IntegrationRepository {
     )?.organizationId;
   }
 
+  // Backfill: the social account behind every channel, a page at a time
+  accountsPage(cursor: string | undefined, take: number) {
+    return this._integration.model.integration.findMany({
+      where: cursor ? { id: { gt: cursor } } : {},
+      orderBy: {
+        id: 'asc',
+      },
+      take,
+      select: {
+        id: true,
+        organizationId: true,
+        providerIdentifier: true,
+        internalId: true,
+      },
+    });
+  }
+
   async getIntegrationByInternalId(org: string, internalId: string) {
     return this.decryptTokens(
       await this._integration.model.integration.findFirst({

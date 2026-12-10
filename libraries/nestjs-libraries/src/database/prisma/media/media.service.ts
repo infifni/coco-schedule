@@ -247,6 +247,53 @@ export class MediaService {
     }
   }
 
+  // Backfill: records the size of media saved before storage was counted,
+  // then sets every organization's storageUsed from the media it keeps. An
+  // organization that counts against another one holds 0, its owner the
+  // whole group. Safe to run again
+  async backfillStorage() {
+    let sized = 0;
+    let cursor: string | undefined;
+    while (true) {
+      const page = await this._mediaRepository.mediaWithoutSize(cursor, 500);
+      for (const media of page) {
+        const size = await this.storedSize(media.path);
+        if (size) {
+          await this._mediaRepository.setFileSize(media.id, size);
+          sized++;
+        }
+      }
+      if (page.length < 500) {
+        break;
+      }
+      cursor = page[page.length - 1].id;
+    }
+
+    const used = new Map(
+      (await this._mediaRepository.storageUsedByOrganization()).map((row) => [
+        row.organizationId,
+        row._sum.fileSize || 0,
+      ])
+    );
+    const organizations = await this._organizationService.storageOwners();
+    const totals = new Map<string, number>();
+    for (const org of organizations) {
+      const owner = org.storageOwnerId || org.id;
+      totals.set(owner, (totals.get(owner) || 0) + (used.get(org.id) || 0));
+    }
+
+    let updated = 0;
+    for (const org of organizations) {
+      const total = org.storageOwnerId ? 0 : totals.get(org.id) || 0;
+      if (Number(org.storageUsed) !== total) {
+        await this._organizationService.setStorageUsed(org.id, total);
+        updated++;
+      }
+    }
+
+    return { sized, updated };
+  }
+
   private async storedSize(filePath: string) {
     try {
       return (await this.storage.fileSize?.(filePath)) || 0;

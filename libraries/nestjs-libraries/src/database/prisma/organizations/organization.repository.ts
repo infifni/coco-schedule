@@ -300,6 +300,31 @@ export class OrganizationRepository {
     });
   }
 
+  // Backfill: every organization with what its storage counts against
+  storageOwners() {
+    return this._organization.model.organization.findMany({
+      select: {
+        id: true,
+        storageOwnerId: true,
+        storageUsed: true,
+      },
+    });
+  }
+
+  setStorageUsed(id: string, bytes: number) {
+    return this._organization.model.organization.update({
+      where: {
+        id,
+      },
+      data: {
+        storageUsed: BigInt(bytes),
+      },
+      select: {
+        id: true,
+      },
+    });
+  }
+
   // The first organization signed up from this IP in the 24 hours before
   // `id` was
   async firstRecentSignupFromIp(id: string, signupIp: string) {

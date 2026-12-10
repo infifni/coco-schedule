@@ -182,6 +182,27 @@ export class IntegrationService {
     }
   }
 
+  // Backfill: links the organizations that connected the same social account
+  // before shared storage existed, as connecting it now would. A replaced
+  // channel keeps its account as deleted_<internalId>_<10 characters>
+  async shareStorageOfExistingAccounts() {
+    let cursor: string | undefined;
+    while (true) {
+      const page = await this._integrationRepository.accountsPage(cursor, 500);
+      for (const account of page) {
+        await this.shareStorageWithFirstOrganization(
+          account.organizationId,
+          account.providerIdentifier,
+          account.internalId.replace(/^deleted_(.+)_[A-Za-z0-9]{10}$/, '$1')
+        );
+      }
+      if (page.length < 500) {
+        return;
+      }
+      cursor = page[page.length - 1].id;
+    }
+  }
+
   updateIntegrationGroup(org: string, id: string, group: string) {
     return this._integrationRepository.updateIntegrationGroup(org, id, group);
   }

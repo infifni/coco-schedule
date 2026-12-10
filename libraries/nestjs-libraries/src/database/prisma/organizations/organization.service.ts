@@ -91,6 +91,14 @@ export class OrganizationService {
     return this._organizationRepository.addStorageUsed(id, bytes, maxBytes);
   }
 
+  storageOwners() {
+    return this._organizationRepository.storageOwners();
+  }
+
+  setStorageUsed(id: string, bytes: number) {
+    return this._organizationRepository.setStorageUsed(id, bytes);
+  }
+
   getOrgByIdWithSubscription(id: string) {
     return this._organizationRepository.getOrgByIdWithSubscription(id);
   }
