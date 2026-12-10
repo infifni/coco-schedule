@@ -82,7 +82,7 @@ async function start() {
   const port = process.env.PORT || 3000;
 
   try {
-    await app.listen(port);
+    await app.listen(port, process.env.BACKEND_HOST || '0.0.0.0');
 
     // Keep idle connections open longer than the load balancer does (AWS ALB
     // idle timeout is 900s). Node's default of 5s lets the backend close a
