@@ -119,13 +119,17 @@ main() {
 
   step "5/6 Restart"
   systemctl restart "${SERVICES[@]}"
-  sleep 20
+  # the backend takes a while to boot: wait for its port rather than a fixed time
+  local port="${PORT:-3100}" waited=0
+  until ss -ltn "sport = :$port" | grep -q ":$port" || [ "$waited" -ge 120 ]; do
+    sleep 5
+    waited=$((waited + 5))
+  done
   systemctl is-active "${SERVICES[@]}"
-  local port="${PORT:-3100}"
   if ss -ltn "sport = :$port" | grep -q "127.0.0.1:$port"; then
-    echo "Backend listens on 127.0.0.1:$port only"
+    echo "Backend listens on 127.0.0.1:$port only (up after ${waited}s)"
   else
-    echo "WARNING: backend is not on 127.0.0.1:$port:"
+    echo "WARNING: backend is not on 127.0.0.1:$port after ${waited}s:"
     ss -ltn "sport = :$port"
   fi
 
