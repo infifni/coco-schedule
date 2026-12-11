@@ -1,3 +1,11 @@
+// Prisma returns BigInt columns (e.g. Organization.storageUsed) as BigInt,
+// which JSON.stringify cannot serialize: API responses, Temporal payloads and
+// MCP auth would throw. Exact values become numbers, larger ones strings so
+// they are never rounded.
+(BigInt.prototype as any).toJSON = function () {
+  const value = Number(this);
+  return Number.isSafeInteger(value) ? value : this.toString();
+};
 import { initializeSentry } from '@gitroom/nestjs-libraries/sentry/initialize.sentry';
 initializeSentry('backend', true);
 import compression from 'compression';
