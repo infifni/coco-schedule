@@ -319,8 +319,14 @@ export class AgentGraphService {
       return {};
     }
 
-    // checked before generating: uploadPictures saves without a quota check
-    await this._mediaService.assertStorageQuota(state.orgId);
+    // checked before generating: uploadPictures saves without a quota check.
+    // Out of storage, the posts go out without pictures rather than failing
+    // the run (and its retries) after the text was already generated
+    try {
+      await this._mediaService.assertStorageQuota(state.orgId);
+    } catch {
+      return {};
+    }
 
     try {
       const newContent = await Promise.all(
