@@ -40,6 +40,12 @@ export class AuthService {
     addToOrg?: boolean | { orgId: string; role: 'USER' | 'ADMIN'; id: string },
     signupIp?: string
   ) {
+    // someone joining through a team invite is a colleague of the inviter, who
+    // often signs up from the same office address, not a second account of
+    // the same person: their own organization keeps its own storage
+    const duplicateIp =
+      addToOrg && typeof addToOrg !== 'boolean' ? undefined : signupIp;
+
     if (provider === Provider.LOCAL) {
       if (process.env.DISALLOW_PLUS && body.email.includes('+')) {
         throw new Error('Email with plus sign is not allowed');
@@ -61,7 +67,7 @@ export class AuthService {
           body,
           ip,
           userAgent,
-          signupIp
+          duplicateIp
         );
 
         this._attributionService
@@ -120,7 +126,7 @@ export class AuthService {
       body as CreateOrgUserDto,
       ip,
       userAgent,
-      signupIp
+      duplicateIp
     );
 
     const addedOrg =
